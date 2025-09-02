@@ -1,4 +1,4 @@
-package com.bonsay.aiproxy.filter;
+package com.bonsay.aiproxy.proxy.filter;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.HttpObject;

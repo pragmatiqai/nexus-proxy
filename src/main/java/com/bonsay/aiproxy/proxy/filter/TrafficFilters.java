@@ -1,4 +1,4 @@
-package com.bonsay.aiproxy.filter;
+package com.bonsay.aiproxy.proxy.filter;
 
 import io.netty.handler.codec.http.HttpObject;
 import org.littleshoot.proxy.HttpFilters;

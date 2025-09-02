@@ -1,64 +1,87 @@
 package com.bonsay.aiproxy.service;
 
-import com.bonsay.aiproxy.filter.AiTrafficLoggingFilter;
+import com.bonsay.aiproxy.proxy.filter.AiTrafficLoggingFilter;
+import io.netty.handler.codec.http.HttpMethod;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.littleshoot.proxy.ChainedProxyAdapter;
 import org.littleshoot.proxy.HttpProxyServer;
 import org.littleshoot.proxy.impl.DefaultHttpProxyServer;
 import org.littleshoot.proxy.mitm.CertificateSniffingMitmManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.net.InetSocketAddress;
+
 @Component
 @Slf4j
 @RequiredArgsConstructor
 public class ProxyServer {
 
+    public static final String CHATGPT_DOMAIN = "chatgpt.com";
+
     @Value("${proxy.port:8081}")
     private int proxyPort;
 
+    @Value("${proxy.upstream.port:8082}")
+    private int upstreamProxyPort;
+
     private final AiTrafficLoggingService loggingService;
 
-    private HttpProxyServer server;
+    private HttpProxyServer directConnectionServer;
+    private HttpProxyServer aiHandlingServer;
 
     @PostConstruct
     public void start() {
         try {
-            server = DefaultHttpProxyServer.bootstrap()
+            directConnectionServer = DefaultHttpProxyServer.bootstrap()
                     .withPort(proxyPort)
+                    .withChainProxyManager((httpRequest, queue) -> {
+                        boolean isConnect = httpRequest.method() == HttpMethod.CONNECT;
+                        if (httpRequest.uri().contains(CHATGPT_DOMAIN) && httpRequest.method() == HttpMethod.POST) {
+                            queue.add(new ChainedProxyAdapter() {
+                                @Override
+                                public InetSocketAddress getChainedProxyAddress() {
+                                    return new InetSocketAddress("127.0.0.1", upstreamProxyPort); // Replace with actual upstream proxy
+                                }
+                            });
+                            if (log.isDebugEnabled()) {
+                                log.debug("[CHAIN PROXY] Routing to AI Handling Proxy for URI: {}, isConnect: {}", httpRequest.uri(), isConnect);
+                            }
+                        } else {
+                            if (log.isDebugEnabled()) {
+                                log.debug("[DIRECT] Direct connection for URI: {}, isConnect: {}", httpRequest.uri(), isConnect);
+                            }
+                            queue.add(ChainedProxyAdapter.FALLBACK_TO_DIRECT_CONNECTION);
+                        }
+                    })
+                    .start();
+
+            aiHandlingServer = DefaultHttpProxyServer.bootstrap()
+                    .withPort(upstreamProxyPort)
                     .withManInTheMiddle(new CertificateSniffingMitmManager())
-//                    .withChainProxyManager(new ChainedProxyManager() {
-//                        @Override
-//                        public void lookupChainedProxies(HttpRequest httpRequest, Queue<ChainedProxy> queue) {
-//                            queue.add(new ChainedProxyAdapter() {
-//                                @Override
-//                                public InetSocketAddress getChainedProxyAddress() {
-//                                    return new InetSocketAddress("127.0.0.1", 8080); // Replace with actual upstream proxy
-//                                }
-//
-//                                @Override
-//                                public SSLEngine newSslEngine() {
-//                                    return null;
-//                                }
-//                            });
-//                        }
-//                    })
                     .withFiltersSource(new AiTrafficLoggingFilter(loggingService))
                     .start();
-            log.info("Proxy server started on port: {}", proxyPort);
+
+            log.info("Proxy server started on port {} with upstream AI handling on port {}", proxyPort, upstreamProxyPort);
 
         } catch (Exception e) {
-            log.error("Failed to start proxy server on port {}: {}", proxyPort, e.getMessage(), e);
+            log.error("Failed to start proxy server", e);
         }
     }
 
     @PreDestroy
     public void stop() {
-        if (server != null) {
-            server.stop();
+        if (directConnectionServer != null) {
+            directConnectionServer.stop();
             log.info("Proxy server stopped");
+        }
+
+        if (aiHandlingServer != null) {
+            aiHandlingServer.stop();
+            log.info("AI Handling Proxy server stopped");
         }
     }
 

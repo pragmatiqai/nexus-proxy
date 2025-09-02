@@ -1,4 +1,4 @@
-package com.bonsay.aiproxy.filter;
+package com.bonsay.aiproxy.proxy.filter;
 
 import com.bonsay.aiproxy.domain.AiMessage;
 import com.bonsay.aiproxy.service.AiTrafficLoggingService;
@@ -16,7 +16,6 @@ import java.util.function.Consumer;
 @Slf4j
 public class AiTrafficLoggingFilter extends HttpFiltersSourceAdapter {
 
-    public static final String CHATGPT = "chatgpt";
     private final AiTrafficLoggingService loggingService;
 
 
@@ -26,14 +25,8 @@ public class AiTrafficLoggingFilter extends HttpFiltersSourceAdapter {
 
     @Override
     public HttpFilters filterRequest(HttpRequest originalRequest, ChannelHandlerContext ctx) {
-        String host = originalRequest.headers().get("Host");
-        boolean isPost = originalRequest.method().equals(HttpMethod.POST);
-        if (host != null && host.contains(CHATGPT) && isPost) {
-            AiTrafficFilter aiTrafficFilter = new AiTrafficFilter(originalRequest, ctx);
-            return new TimingFilters(originalRequest, ctx, aiTrafficFilter);
-        } else {
-            return super.filterRequest(originalRequest, ctx);
-        }
+        AiTrafficFilter aiTrafficFilter = new AiTrafficFilter(originalRequest, ctx);
+        return new TimingFilters(originalRequest, ctx, aiTrafficFilter);
     }
 
     public class AiTrafficFilter extends HttpFiltersAdapter implements TrafficFilters {
