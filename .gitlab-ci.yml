@@ -1,0 +1,34 @@
+image: openjdk:21-slim
+
+stages:
+  - build
+  - package
+  - dockerize
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
+  DOCKER_IMAGE: registry.gitlab.com/sg-avolkov/ai-proxy:latest
+
+cache:
+  paths:
+    - .m2/repository
+
+build-job:
+  stage: build
+  script:
+    - apt-get update && apt-get install -y maven
+    - mvn clean package -DskipTests
+  artifacts:
+    paths:
+      - target/ai-proxy.jar
+
+docker-build:
+  stage: dockerize
+  image: docker:latest
+  services:
+    - docker:dind
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin $CI_REGISTRY
+  script:
+    - docker build -t $DOCKER_IMAGE .
+    - docker push $DOCKER_IMAGE
