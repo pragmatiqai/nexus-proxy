@@ -25,8 +25,12 @@ public class AiTrafficLoggingFilter extends HttpFiltersSourceAdapter {
 
     @Override
     public HttpFilters filterRequest(HttpRequest originalRequest, ChannelHandlerContext ctx) {
-        AiTrafficFilter aiTrafficFilter = new AiTrafficFilter(originalRequest, ctx);
-        return new TimingFilters(originalRequest, ctx, aiTrafficFilter);
+        if (originalRequest.method() == HttpMethod.POST) {
+            AiTrafficFilter aiTrafficFilter = new AiTrafficFilter(originalRequest, ctx);
+            return new TimingFilters(originalRequest, ctx, aiTrafficFilter);
+        } else {
+            return super.filterRequest(originalRequest, ctx);
+        }
     }
 
     public class AiTrafficFilter extends HttpFiltersAdapter implements TrafficFilters {

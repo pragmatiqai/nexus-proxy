@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: ai-proxy-v1
+
+  # elasticsearch configuration
+  elasticsearch:
+    uris: http://localhost:9200
+
+#logging:
+#  level:
+#    com.bonsay.aiproxy: DEBUG

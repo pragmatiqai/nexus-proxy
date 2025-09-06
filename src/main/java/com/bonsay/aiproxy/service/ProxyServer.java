@@ -38,9 +38,10 @@ public class ProxyServer {
         try {
             directConnectionServer = DefaultHttpProxyServer.bootstrap()
                     .withPort(proxyPort)
+                    .withAddress(new InetSocketAddress("0.0.0.0", proxyPort))
                     .withChainProxyManager((httpRequest, queue) -> {
                         boolean isConnect = httpRequest.method() == HttpMethod.CONNECT;
-                        if (httpRequest.uri().contains(CHATGPT_DOMAIN) && httpRequest.method() == HttpMethod.POST) {
+                        if (httpRequest.uri().contains(CHATGPT_DOMAIN)) {
                             queue.add(new ChainedProxyAdapter() {
                                 @Override
                                 public InetSocketAddress getChainedProxyAddress() {
