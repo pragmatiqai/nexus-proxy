@@ -29,6 +29,8 @@ public class ProxyServer {
     private int upstreamProxyPort;
 
     private final AiTrafficLoggingService loggingService;
+    private final SseChunkProcessor sseChunkProcessor;
+    private final ChatGptRequestParser chatGptRequestParser;
 
     private HttpProxyServer directConnectionServer;
     private HttpProxyServer aiHandlingServer;
@@ -63,7 +65,7 @@ public class ProxyServer {
             aiHandlingServer = DefaultHttpProxyServer.bootstrap()
                     .withPort(upstreamProxyPort)
                     .withManInTheMiddle(new CertificateSniffingMitmManager())
-                    .withFiltersSource(new AiTrafficLoggingFilter(loggingService))
+                    .withFiltersSource(new AiTrafficLoggingFilter(loggingService, sseChunkProcessor, chatGptRequestParser))
                     .start();
 
             log.info("Proxy server started on port {} with upstream AI handling on port {}", proxyPort, upstreamProxyPort);
