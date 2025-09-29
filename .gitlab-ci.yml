@@ -21,6 +21,8 @@ build-job:
   artifacts:
     paths:
       - target/ai-proxy.jar
+  only:
+    - master
 
 docker-build:
   stage: dockerize
@@ -32,3 +34,5 @@ docker-build:
   script:
     - docker build -t $DOCKER_IMAGE .
     - docker push $DOCKER_IMAGE
+  only:
+    - master
