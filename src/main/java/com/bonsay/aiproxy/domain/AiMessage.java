@@ -22,5 +22,5 @@ public class AiMessage {
     private String userQuestion;
     private String parsedResponse;
     private String requestTime;
-    private String userId;
+    private String username;
 }

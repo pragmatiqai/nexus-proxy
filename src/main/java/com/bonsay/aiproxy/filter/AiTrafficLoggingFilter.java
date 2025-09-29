@@ -1,4 +1,4 @@
-package com.bonsay.aiproxy.proxy.filter;
+package com.bonsay.aiproxy.filter;
 
 import com.bonsay.aiproxy.domain.AiMessage;
 import com.bonsay.aiproxy.service.AiTrafficLoggingService;
@@ -9,6 +9,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.*;
 import io.netty.util.CharsetUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.littleshoot.proxy.HttpFilters;
 import org.littleshoot.proxy.HttpFiltersAdapter;
 import org.littleshoot.proxy.HttpFiltersSourceAdapter;
@@ -16,6 +17,7 @@ import org.littleshoot.proxy.HttpFiltersSourceAdapter;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 @Slf4j
@@ -55,7 +57,7 @@ public class AiTrafficLoggingFilter extends HttpFiltersSourceAdapter {
         private boolean isSSEResponse = false;
         private String clientIp;
         private String rawRequestBody;
-        private String userId;
+        private String authUser;
 
         public AiTrafficFilter(HttpRequest originalRequest, ChannelHandlerContext ctx) {
             super(originalRequest, ctx);
@@ -115,7 +117,7 @@ public class AiTrafficLoggingFilter extends HttpFiltersSourceAdapter {
                                         .userQuestion(userQuestion)
                                         .rawResponse(responseBuffer.toString())
                                         .parsedResponse(parsedResponse)
-                                        .userId(userId)
+                                        .username(authUser)
                                         .build()
                         );
                     }
@@ -159,12 +161,12 @@ public class AiTrafficLoggingFilter extends HttpFiltersSourceAdapter {
                     if (clientIp == null || clientIp.isEmpty()) {
                         clientIp = request.headers().get("X-Real-IP");
                     }
-
                 }
 
-                userId = request.headers().get("X-Custom-UserId");
+                Optional.ofNullable(request.headers().get("X-Authenticated-User"))
+                        .filter(StringUtils::isNotBlank)
+                        .ifPresent(v -> authUser = v);
             }
-
             return null;
         }
     }
