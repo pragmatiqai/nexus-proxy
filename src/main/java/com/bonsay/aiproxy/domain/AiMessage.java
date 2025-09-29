@@ -18,4 +18,9 @@ public class AiMessage {
 
     private String requestId;
     private String rawResponse;
+    private String clientIp;
+    private String userQuestion;
+    private String parsedResponse;
+    private String requestTime;
+    private String userId;
 }

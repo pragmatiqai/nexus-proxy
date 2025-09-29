@@ -2,25 +2,36 @@ package com.bonsay.aiproxy.proxy.filter;
 
 import com.bonsay.aiproxy.domain.AiMessage;
 import com.bonsay.aiproxy.service.AiTrafficLoggingService;
+import com.bonsay.aiproxy.service.ChatGptRequestParser;
+import com.bonsay.aiproxy.service.SseChunkProcessor;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.*;
+import io.netty.util.CharsetUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.littleshoot.proxy.HttpFilters;
 import org.littleshoot.proxy.HttpFiltersAdapter;
 import org.littleshoot.proxy.HttpFiltersSourceAdapter;
 
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.function.Consumer;
 
 @Slf4j
 public class AiTrafficLoggingFilter extends HttpFiltersSourceAdapter {
 
     private final AiTrafficLoggingService loggingService;
+    private final SseChunkProcessor sseChunkProcessor;
+    private final ChatGptRequestParser chatGptRequestParser;
 
 
-    public AiTrafficLoggingFilter(AiTrafficLoggingService loggingService) {
+    public AiTrafficLoggingFilter(AiTrafficLoggingService loggingService,
+                                  SseChunkProcessor sseChunkProcessor,
+                                  ChatGptRequestParser chatGptRequestParser) {
         this.loggingService = loggingService;
+        this.sseChunkProcessor = sseChunkProcessor;
+        this.chatGptRequestParser = chatGptRequestParser;
     }
 
     @Override
@@ -37,12 +48,23 @@ public class AiTrafficLoggingFilter extends HttpFiltersSourceAdapter {
 
         private final String requestId;
         private final StringBuilder responseBuffer = new StringBuilder();
+        private final StringBuilder requestBuffer = new StringBuilder();
+        private final LocalDateTime requestStartTime;
+
         // is Server-Sent Events response
         private boolean isSSEResponse = false;
+        private String clientIp;
+        private String rawRequestBody;
+        private String userId;
 
         public AiTrafficFilter(HttpRequest originalRequest, ChannelHandlerContext ctx) {
             super(originalRequest, ctx);
             this.requestId = originalRequest.uri() + "_" + System.currentTimeMillis();
+            this.requestStartTime = LocalDateTime.now();
+
+            if (ctx != null && ctx.channel().remoteAddress() instanceof InetSocketAddress remote) {
+                this.clientIp = remote.getAddress().getHostAddress();
+            }
         }
 
         @Override
@@ -76,10 +98,24 @@ public class AiTrafficLoggingFilter extends HttpFiltersSourceAdapter {
                         log.debug("End of SSE stream for request ID: {}", requestId);
                     }
                     if (!responseBuffer.isEmpty()) {
+                        String userQuestion = null;
+                        try {
+                            userQuestion = chatGptRequestParser.parseJson(rawRequestBody);
+                        } catch (Exception e) {
+                            log.error("Failed to parse user question from request body for request ID {}: {}", requestId, e.getMessage());
+                        }
+
+                        String parsedResponse = sseChunkProcessor.parseMessage(responseBuffer.toString());
+
                         loggingService.logMessageAsync(
                                 AiMessage.builder()
                                         .requestId(requestId)
+                                        .requestTime(requestStartTime.toString())
+                                        .clientIp(clientIp)
+                                        .userQuestion(userQuestion)
                                         .rawResponse(responseBuffer.toString())
+                                        .parsedResponse(parsedResponse)
+                                        .userId(userId)
                                         .build()
                         );
                     }
@@ -98,6 +134,38 @@ public class AiTrafficLoggingFilter extends HttpFiltersSourceAdapter {
                 completeResponseCb.accept(requestId);
             }
             return result;
+        }
+
+        @Override
+        public HttpResponse proxyToServerRequest(HttpObject httpObject) {
+            if (httpObject instanceof HttpContent content) {
+                ByteBuf buf = content.content();
+                requestBuffer.append(buf.toString(CharsetUtil.UTF_8));
+
+                if (content instanceof LastHttpContent) {
+                    rawRequestBody = requestBuffer.toString();
+                    requestBuffer.setLength(0);
+                }
+            }
+
+            return null;
+        }
+
+        @Override
+        public HttpResponse clientToProxyRequest(HttpObject httpObject) {
+            if (httpObject instanceof HttpRequest request) {
+                if (clientIp == null) {
+                    clientIp = request.headers().get("X-Forwarded-For");
+                    if (clientIp == null || clientIp.isEmpty()) {
+                        clientIp = request.headers().get("X-Real-IP");
+                    }
+
+                }
+
+                userId = request.headers().get("X-Custom-UserId");
+            }
+
+            return null;
         }
     }
 }
