@@ -1,6 +1,7 @@
 package com.bonsay.aiproxy.service;
 
-import com.bonsay.aiproxy.proxy.filter.AiTrafficLoggingFilter;
+import com.bonsay.aiproxy.filter.AiTrafficLoggingFilter;
+import com.bonsay.aiproxy.security.AuthFilter;
 import io.netty.handler.codec.http.HttpMethod;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -60,6 +61,8 @@ public class ProxyServer {
                             queue.add(ChainedProxyAdapter.FALLBACK_TO_DIRECT_CONNECTION);
                         }
                     })
+                    .withManInTheMiddle(new CertificateSniffingMitmManager())
+                    .withFiltersSource(new AuthFilter())
                     .start();
 
             aiHandlingServer = DefaultHttpProxyServer.bootstrap()
