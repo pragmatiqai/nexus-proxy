@@ -1,20 +1,25 @@
-version: '3.8'
 services:
   app:
     image: registry.gitlab.com/sg-avolkov/ai-proxy:latest
+    restart: unless-stopped
     ports:
       - "8081:8081"
     depends_on:
       - elasticsearch
     environment:
       SPRING_PROFILE: dev
+      SPRING_ELASTICSEARCH_USERNAME: elastic
+      SPRING_ELASTICSEARCH_PASSWORD: aiproxyadmin
 
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:9.1.1
+    restart: unless-stopped
     container_name: elasticsearch
     environment:
       - discovery.type=single-node
-      - xpack.security.enabled=false
+      - xpack.security.enabled=true
+      - ELASTIC_PASSWORD=aiproxyadmin
+      - ES_JAVA_OPTS=-Xms2g -Xmx2g
     ports:
       - 9200:9200
     volumes:
@@ -22,7 +27,11 @@ services:
 
   kibana:
     image: docker.elastic.co/kibana/kibana:9.1.1
+    restart: unless-stopped
     container_name: kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - ELASTICSEARCH_SERVICEACCOUNTTOKEN=
     ports:
       - 5601:5601
     depends_on:
