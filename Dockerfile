@@ -1,5 +1,4 @@
-# Use slim OpenJDK 21 image for runtime
-FROM openjdk:21-slim
+FROM eclipse-temurin:21-jre
 
 # Set working directory
 WORKDIR /app

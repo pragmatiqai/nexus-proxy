@@ -107,7 +107,7 @@ public class AiTrafficLoggingFilter extends HttpFiltersSourceAdapter {
                             log.error("Failed to parse user question from request body for request ID {}: {}", requestId, e.getMessage());
                         }
 
-                        String parsedResponse = sseChunkProcessor.parseMessage(responseBuffer.toString());
+                        SseChunkProcessor.ConversationTurn parsedResponse = sseChunkProcessor.parseMessage(responseBuffer.toString());
 
                         loggingService.logMessageAsync(
                                 AiMessage.builder()
@@ -116,7 +116,7 @@ public class AiTrafficLoggingFilter extends HttpFiltersSourceAdapter {
                                         .clientIp(clientIp)
                                         .userQuestion(userQuestion)
                                         .rawResponse(responseBuffer.toString())
-                                        .parsedResponse(parsedResponse)
+                                        .parsedResponse(parsedResponse.assistantMessage())
                                         .username(authUser)
                                         .build()
                         );
