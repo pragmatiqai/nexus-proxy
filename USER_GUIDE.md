@@ -874,4 +874,4 @@ If you need assistance with Nexus Proxy:
 
 *Part of the Nexus AI Compliance Ecosystem*
 
-*Last Updated: December 2024*
+*Last Updated: December 2025*
